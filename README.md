@@ -1,32 +1,48 @@
-# IML_AI201_Group2
+# Breast Cancer Diagnosis with the Wisconsin Diagnostic Dataset
 
-Breast cancer diagnosis on the Wisconsin Diagnostic (WDBC) dataset using a logistic regression written from scratch in NumPy. This is Part 1 (before midsem) of our AI201 project at IIIT Delhi.
+This project compares a NumPy logistic regression baseline with RBF-SVM and XGBoost on the Wisconsin Diagnostic Breast Cancer (WDBC) dataset. It studies which features help distinguish malignant from benign cases and how decision thresholds trade missed malignancies against false alarms.
+
+**AI201 · IIIT Delhi**
 
 Team: Nikhil Kumar Karn (2025338), Yaman Kumar (2025561), Krish Gupta (2025269), Harshit Singh (2025224)
 
-## What is in this repo
+## Notebook
 
-- `AI_Project(Before Midsem).ipynb`: the full Part 1 notebook (EDA, preprocessing, baseline model, validation, cross-validation)
-- `data.csv`: the dataset (Kaggle version of Breast Cancer Wisconsin Diagnostic)
+[AI_Project(Post Midsem).ipynb.ipynb](AI_Project%28Post%20Midsem%29.ipynb.ipynb) contains both parts in execution order. The standalone [midsem notebook](AI_Project%28Before%20Midsem%29.ipynb) is also available.
 
+- **Midsem:** Exploratory data analysis, stratified splitting, logistic regression from scratch, repeated cross-validation and cost-based threshold selection.
+- **Endsem:** Feature-group and in-fold feature-selection experiments, nested cross-validation, probability calibration, review flagging, simulated measurement noise and final hold-out evaluation.
 
-## Expected results
+The dataset contains 569 records and 30 input features after dropping the ID and empty column. The split uses 397 fit, 84 validation and 88 hold-out cases. Endsem development uses the combined 481 fit and validation cases. See the [UCI Wisconsin Diagnostic Breast Cancer dataset](https://doi.org/10.24432/C5DW2B).
 
-If your numbers match these, the run is reproduced.
+## Run locally
 
-| Notebook section | Expected output |
-|---|---|
-| 1.3 Class distribution | Benign 357 (62.74%), Malignant 212 (37.26%) |
-| 1.4 Missing values and duplicates | 0 and 0 |
-| 3. Split sizes (benign / malignant) | fit 249 / 148, validation 53 / 31, hold-out 55 / 33 |
-| 4.0 Tolerance check, iterations | 1e-2: 125, 1e-4: 1949, 1e-6: 4708, 1e-8: 7633 |
-| 4.1 Learning rate (lambda = 0.01) | converged for 0.1, 0.5, 1, 1.5, 5 (7374, 1476, 743, 500, 156 iterations); 0.01 and 10 do not converge; final objective 0.099961; selected eta = 0.5 |
-| 4.2 L2 strength | best lambda = 0.003, validation BCE 0.080624, weight norm 3.2696; lambda = 0 and 1e-4 do not converge at eta = 0.5 |
-| eta = 5 vs eta = 0.5 | at eta = 5, lambda = 0.1 gives BCE 0.9487 (not converged) and lambda = 1 gives NaN; at eta = 0.5 every lambda from 0.001 up converges |
-| 4.3 Validation, threshold 0.5 | accuracy 0.9762, confusion matrix [[53, 0], [2, 29]], recall 0.9355, specificity 1.0, precision 1.0, F1 0.9667, AUC 0.9957 |
-| 4.4 Best threshold (5 FN + FP) | 0.15 (0 FN, 4 FP) |
-| 5. Single 5-fold CV | recall 0.9440, specificity 0.9901, F1 0.9622, AUC 0.9928 |
-| 6. Repeated CV (5-fold x 3) | recall 0.9404, specificity 0.9879, F1 0.9586, AUC 0.9918 |
-| 6.1 Out-of-fold threshold, 5:1 cost | 0.25 (FN 7.3, FP 15.3; at 0.5 it is FN 10.7, FP 3.7) |
-| 6.1 Best threshold by cost ratio | 1:1: 0.60, 2:1: 0.50, 5:1: 0.25, 10:1: 0.05 |
+Use **Python 3.12**. Keep the notebook and the project's [`data.csv`](data.csv) in the same directory, then run these commands from that directory.
 
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+jupyter lab
+```
+
+On Windows PowerShell, use `py -3.12 -m venv .venv` and `.\.venv\Scripts\Activate.ps1` for the first two steps.
+
+Open the notebook, select the Python kernel from `.venv`, and run all cells from the top. The notebook's setup cell requests the same pinned scikit-learn and XGBoost versions as `requirements.txt`. See [Reproducibility](REPRODUCIBILITY.md) for the CSV checksum, command-line execution and expected outputs.
+
+## Selected results
+
+| Model | Mean nested CV AUC | Mean nested CV cost per outer fold |
+| --- | ---: | ---: |
+| Logistic regression | 0.9916 | 12.3 |
+| RBF-SVM | 0.9934 | 10.1 |
+| XGBoost | 0.9916 | 9.8 |
+
+Cost is `5 × false negatives + false positives`. Logistic regression gets preference when it is within one mean cost unit of the lowest-cost model. This rule selected XGBoost, using 150 trees, depth 2 and a learning rate of 0.1.
+
+| Model on the 88-case hold-out | Cutoff | Recall | Specificity | ROC AUC | FN | FP |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Selected XGBoost | 0.18 | 1.0000 | 0.9818 | 0.9994 | 0 | 1 |
+| Midsem logistic regression reference | 0.25 | 1.0000 | 1.0000 | 1.0000 | 0 | 0 |
+
+The hold-out contains 33 malignant cases. XGBoost's 95% exact recall interval was **0.8942 to 1.0000**. The cost ratio and review limit are experimental assumptions, and the review experiment measures flagged cases. Performance on independently collected clinical data remains untested.
